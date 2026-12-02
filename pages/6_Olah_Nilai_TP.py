@@ -80,23 +80,28 @@ def calculate_nr(df_input: pd.DataFrame) -> pd.DataFrame:
 
     df['Avg_PSA'] = np.where((df['PTS'] + df['SAS']) > 0.0, (df['PTS'] + df['SAS']) / 2, 0.0).round(2)
 
-    # PERUBAHAN RUMUS: TP*1, LM*2, PSA*1
-    nr_components = df[['Avg_TP', 'Avg_LM', 'Avg_PSA']].copy()
-    nr_components['Avg_TP_weighted'] = nr_components['Avg_TP'].fillna(0.0) * 1
-    nr_components['Avg_LM_weighted'] = nr_components['Avg_LM'].fillna(0.0) * 2
-    nr_components['Avg_PSA_weighted'] = nr_components['Avg_PSA'].fillna(0.0) * 1
-    
-    sum_components = nr_components['Avg_TP_weighted'] + nr_components['Avg_LM_weighted'] + nr_components['Avg_PSA_weighted']
-    
-    # Hitung pembagi (Total Bobot) secara dinamis
-    count_components = nr_components.apply(lambda row: sum([
-        1 if pd.notna(row['Avg_TP']) and row['Avg_TP'] > 0.0 else 0,
-        2 if pd.notna(row['Avg_LM']) and row['Avg_LM'] > 0.0 else 0,
-        1 if pd.notna(row['Avg_PSA']) and row['Avg_PSA'] > 0.0 else 0
-    ]), axis=1)
+    # RUMUS NR: PTS*1 + RATA-RATA LM*2 + SAS*1
 
-    df['NR_FLOAT'] = np.where(count_components > 0, sum_components / count_components, 0.0)
+    nilai_n = df['PTS'].fillna(0.0)
+    nilai_q = df['Avg_LM'].fillna(0.0)
+    nilai_o = df['SAS'].fillna(0.0)
+
+    pembilang = nilai_n + (2 * nilai_q) + nilai_o
+
+    count_components = (
+        (nilai_n > 0).astype(int) * 1
+        + (nilai_q > 0).astype(int) * 2
+        + (nilai_o > 0).astype(int) * 1
+    )
+
+    df['NR_FLOAT'] = np.where(
+        count_components > 0,
+        pembilang / count_components,
+        0.0
+    )
+
     df['NR'] = df['NR_FLOAT'].round(0).astype(int)
+
     return df.drop(columns=['NR_FLOAT'])
 
 def calculate_tk_status(df_input: pd.DataFrame) -> pd.DataFrame:
@@ -205,13 +210,13 @@ def write_form_nilai_sheet(df, mapel, semester, kelas, tp, guru, nip, writer, sh
         col_tp_s, col_tp_e = col_idx_to_excel(idx_tp_start), col_idx_to_excel(idx_tp_end)
         worksheet.write_formula(row, idx_avg_tp, f'=IFERROR(AVERAGEIF({col_tp_s}{excel_row}:{col_tp_e}{excel_row},">0"),0)', fmt_protected)
         
-        col_lm_s, col_lm_e = col_idx_to_excel(8), col_idx_to_excel(12)
-        worksheet.write_formula(row, idx_avg_lm, f'=IFERROR(AVERAGEIF({col_lm_s}{excel_row}:{col_lm_e}{excel_row},">0"),0)', fmt_protected)
-
-        worksheet.write_formula(row, idx_avg_psa, f'=IF(({col_idx_to_excel(13)}{excel_row}+{col_idx_to_excel(14)}{excel_row})>0,({col_idx_to_excel(13)}{excel_row}+{col_idx_to_excel(14)}{excel_row})/2,0)', fmt_protected)
-
         # PERUBAHAN RUMUS EXCEL NR (TP*1, LM*2, PSA*1)
         c_atp, c_alm, c_apsa = col_idx_to_excel(idx_avg_tp), col_idx_to_excel(idx_avg_lm), col_idx_to_excel(idx_avg_psa)
+        # Denominator: TP*1 + LM*2 + PSA*1
+        denom = f'(({c_atp}{excel_row}>0)*1+({c_alm}{excel_row}>0)*2+({c_apsa}{excel_row}>0)*1)'
+        # Formula: (ATP*1 + ALM*2 + APSA*1) / Denominator
+        formula_nr = f'=IF({denom}>0,ROUND(({c_atp}{excel_row}+2*{c_alm}{excel_row}+{c_apsa}{excel_row})/{denom},0),0)'
+        worksheet.write_formula(row, idx_nr, formula_nr, fmt_int)
         # Denominator: TP*1 + LM*2 + PSA*1
         denom = f'(({c_atp}{excel_row}>0)*1+({c_alm}{excel_row}>0)*2+({c_apsa}{excel_row}>0)*1)'
         # Formula: (ATP*1 + ALM*2 + APSA*1) / Denominator
