@@ -80,19 +80,19 @@ def calculate_nr(df_input: pd.DataFrame) -> pd.DataFrame:
 
     df['Avg_PSA'] = np.where((df['PTS'] + df['SAS']) > 0.0, (df['PTS'] + df['SAS']) / 2, 0.0).round(2)
 
-    # PERUBAHAN RUMUS: PTS*1 (N), Avg_LM*2 (Q), SAS*1 (O)
-    nr_components = df[['PTS', 'Avg_LM', 'SAS']].copy()
-    nr_components['PTS_weighted'] = nr_components['PTS'].fillna(0.0) * 1
+    # PERUBAHAN RUMUS: TP*1, LM*2, PSA*1
+    nr_components = df[['Avg_TP', 'Avg_LM', 'Avg_PSA']].copy()
+    nr_components['Avg_TP_weighted'] = nr_components['Avg_TP'].fillna(0.0) * 1
     nr_components['Avg_LM_weighted'] = nr_components['Avg_LM'].fillna(0.0) * 2
-    nr_components['SAS_weighted'] = nr_components['SAS'].fillna(0.0) * 1
+    nr_components['Avg_PSA_weighted'] = nr_components['Avg_PSA'].fillna(0.0) * 1
     
-    sum_components = nr_components['PTS_weighted'] + nr_components['Avg_LM_weighted'] + nr_components['SAS_weighted']
+    sum_components = nr_components['Avg_TP_weighted'] + nr_components['Avg_LM_weighted'] + nr_components['Avg_PSA_weighted']
     
     # Hitung pembagi (Total Bobot) secara dinamis
     count_components = nr_components.apply(lambda row: sum([
-        1 if pd.notna(row['PTS']) and row['PTS'] > 0.0 else 0,
+        1 if pd.notna(row['Avg_TP']) and row['Avg_TP'] > 0.0 else 0,
         2 if pd.notna(row['Avg_LM']) and row['Avg_LM'] > 0.0 else 0,
-        1 if pd.notna(row['SAS']) and row['SAS'] > 0.0 else 0
+        1 if pd.notna(row['Avg_PSA']) and row['Avg_PSA'] > 0.0 else 0
     ]), axis=1)
 
     df['NR_FLOAT'] = np.where(count_components > 0, sum_components / count_components, 0.0)
@@ -210,15 +210,12 @@ def write_form_nilai_sheet(df, mapel, semester, kelas, tp, guru, nip, writer, sh
 
         worksheet.write_formula(row, idx_avg_psa, f'=IF(({col_idx_to_excel(13)}{excel_row}+{col_idx_to_excel(14)}{excel_row})>0,({col_idx_to_excel(13)}{excel_row}+{col_idx_to_excel(14)}{excel_row})/2,0)', fmt_protected)
 
-        # PERUBAHAN RUMUS EXCEL NR (PTS*1 [N], Avg_LM*2 [Q], SAS*1 [O])
-        c_pts = col_idx_to_excel(13)          # Kolom N (PTS)
-        c_alm = col_idx_to_excel(idx_avg_lm)  # Kolom Q (Avg_LM)
-        c_sas = col_idx_to_excel(14)          # Kolom O (SAS)
-        
-        # Denominator: ((N8>0)*1+(Q8>0)*2+(O8>0)*1)
-        denom = f'(({c_pts}{excel_row}>0)*1+({c_alm}{excel_row}>0)*2+({c_sas}{excel_row}>0)*1)'
-        # Formula: (N8 + 2*Q8 + O8) / Denominator
-        formula_nr = f'=IF({denom}>0,ROUND(({c_pts}{excel_row}+2*{c_alm}{excel_row}+{c_sas}{excel_row})/{denom},0),0)'
+        # PERUBAHAN RUMUS EXCEL NR (TP*1, LM*2, PSA*1)
+        c_atp, c_alm, c_apsa = col_idx_to_excel(idx_avg_tp), col_idx_to_excel(idx_avg_lm), col_idx_to_excel(idx_avg_psa)
+        # Denominator: TP*1 + LM*2 + PSA*1
+        denom = f'(({c_atp}{excel_row}>0)*1+({c_alm}{excel_row}>0)*2+({c_apsa}{excel_row}>0)*1)'
+        # Formula: (ATP*1 + ALM*2 + APSA*1) / Denominator
+        formula_nr = f'=IF({denom}>0,ROUND(({c_atp}{excel_row}+2*{c_alm}{excel_row}+{c_apsa}{excel_row})/{denom},0),0)'
         worksheet.write_formula(row, idx_nr, formula_nr, fmt_int)
 
         # Logika Status TP
