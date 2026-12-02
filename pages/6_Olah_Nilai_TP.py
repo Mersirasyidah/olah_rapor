@@ -1,4 +1,36 @@
-return load_dummy_data()
+data = {
+        'NIS': [1001, 1002, 1003, 1004, 1005, 1006, 1007, 1008],
+        'Nama': ['Budi Santoso', 'Citra Dewi', 'Doni Pratama', 'Eka Fitriani', 'Fajar Nur', 'Gita Cahyani', 'Hendra Wijaya', 'Irma Suryani'],
+        'Kelas': ['7A', '7A', '7A', '7A', '7B', '7B', '7C', '7C'],
+    }
+    df = pd.DataFrame(data)
+    for col in INPUT_SCORE_COLS:
+        df[col] = np.random.uniform(65.0, 95.0, size=len(df)).round(1)
+    df['NR'] = 0 
+    df['NIS'] = df['NIS'].astype(str)
+    return df
+
+@st.cache_data
+def load_base_student_data():
+    file_path = "daftar_siswa.csv"
+    try:
+        if os.path.exists(file_path):
+            df = pd.read_csv(file_path)
+            column_rename_map = {'NISN': 'NIS', 'NAMA': 'Nama', 'KLAS': 'Kelas', 'KLS': 'Kelas'}
+            df.columns = [col.strip() for col in df.columns]
+            df = df.rename(columns=column_rename_map, errors='ignore')
+            required_cols = ['NIS', 'Nama', 'Kelas']
+            if all(col in df.columns for col in required_cols):
+                for col in INPUT_SCORE_COLS:
+                    if col not in df.columns:
+                        df[col] = 0.0
+                df['NIS'] = df['NIS'].astype(str).str.strip()
+                df['Nama'] = df['Nama'].astype(str).str.strip()
+                df['Kelas'] = df['Kelas'].astype(str).str.strip().str.upper()
+                for col in INPUT_SCORE_COLS:
+                    df[col] = pd.to_numeric(df[col], errors='coerce').fillna(0.0)
+                return df
+        return load_dummy_data()
     except Exception:
         return load_dummy_data()
 
@@ -126,35 +158,3 @@ def write_form_nilai_sheet(df, mapel, semester, kelas, tp, guru, nip, writer, sh
     fmt_int = workbook.add_format({'border': 1, 'bg_color': '#FFF2CC', 'align': 'center', 'num_format': '0', 'locked': True})
 
     TP_COLS = ['TP1', 'TP2', 'TP3', 'TP4', 'TP5']
-    LM_COLS = ['LM_1', 'LM_2', 'LM_3', 'LM_4', 'LM_5']
-    CORE_COLS = TP_COLS + LM_COLS + ['PTS', 'SAS', 'Avg_TP', 'Avg_LM', 'Avg_PSA', 'NR']
-    
-    HEADER_LABELS = ['NIS', 'NAMA SISWA', 'KELAS'] + \
-                    [COLUMN_DISPLAY_MAP.get(c, c) for c in CORE_COLS] + \
-                    [f"Status TP-{i+1}" for i in range(5)] + ['Deskripsi Rapor']
-
-    worksheet.write(0, 0, 'Mata Pelajaran: ' + str(mapel))
-    worksheet.write(1, 0, 'Kelas: ' + str(kelas))
-    worksheet.write(2, 0, 'Semester: ' + str(semester))
-    worksheet.write(3, 0, 'KKTP: ' + str(KKM))
-
-    START_ROW = 6
-    for i, label in enumerate(HEADER_LABELS):
-        worksheet.write(START_ROW, i, label, fmt_header)
-
-    idx_tp_start, idx_tp_end = 3, 7
-    idx_avg_tp, idx_avg_lm, idx_avg_psa = 15, 16, 17
-    idx_nr = 18
-    idx_status_start = 19
-    idx_desc = 24
-
-    for r_idx in range(len(df)):
-        row = START_ROW + 1 + r_idx
-        excel_row = row + 1
-        
-        worksheet.write(row, 0, df.iloc[r_idx]['NIS'], fmt_text)
-        worksheet.write(row, 1, df.iloc[r_idx]['Nama'], fmt_text)
-        worksheet.write(row, 2, df.iloc[r_idx]['Kelas'], fmt_text)
-
-        for i, col_name in enumerate(TP_COLS + LM_COLS + ['PTS', 'SAS']):
-            val = df.iloc[r_idx][col_name]
