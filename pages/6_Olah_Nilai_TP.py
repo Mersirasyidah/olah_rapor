@@ -1,3 +1,34 @@
+
+(
+2
+×
+Q
+8
+)
++
+P
+8
++
+R
+8
+4
+ 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 import csv
 import os
 import streamlit as st
@@ -291,3 +322,9 @@ if kelas_terpilih:
         )
 else:
     st.info("Silakan pilih kelas terlebih dahulu.")
+Jendela konteks penuh
+Mulai obrolan baru dengan ringkasan otomatis percakapan ini, atau tingkatkan paket untuk melanjutkan di sini dengan kapasitas konteks yang lebih besar di setiap obrolan.
+
+
+
+
