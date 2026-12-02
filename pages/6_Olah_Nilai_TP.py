@@ -1,34 +1,3 @@
-
-(
-2
-×
-Q
-8
-)
-+
-P
-8
-+
-R
-8
-4
- 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 import csv
 import os
 import streamlit as st
