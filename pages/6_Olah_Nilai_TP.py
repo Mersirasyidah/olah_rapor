@@ -291,9 +291,3 @@ if kelas_terpilih:
         )
 else:
     st.info("Silakan pilih kelas terlebih dahulu.")
-Jendela konteks penuh
-Mulai obrolan baru dengan ringkasan otomatis percakapan ini, atau tingkatkan paket untuk melanjutkan di sini dengan kapasitas konteks yang lebih besar di setiap obrolan.
-
-
-
-
