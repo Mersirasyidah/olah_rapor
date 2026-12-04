@@ -10,7 +10,7 @@ from typing import List, Dict, Any, Union
 # KONFIGURASI DAN DATA LOADING
 # =========================================================
 
-COMMON_SUBJECTS = ["Matematika", "Bahasa Inggris", "IPA", "IPS", "Bahasa Indonesia","Seni Budaya", "P.Pancasila", "Pendidikan Agama", "Bahasa Jawa", "PJOK", "Informatika", "Prakarya"]
+COMMON_SUBJECTS = ["Matematika", "Bahasa Inggris", "IPA", "IPS", "Bahasa Indonesia", "Seni Budaya", "P.Pancasila", "Pendidikan Agama", "Bahasa Jawa", "PJOK", "Informatika", "Prakarya"]
 CLASS_OPTIONS = ["7A", "7B", "7C", "7D", "8A", "8B", "9A", "9B"]
 YEAR_OPTIONS = ["2025/2026", "2026/2027", "2027/2028", "2028/2029", "2029/2030"]
 
@@ -80,20 +80,17 @@ def calculate_nr(df_input: pd.DataFrame) -> pd.DataFrame:
 
     df['Avg_PSA'] = np.where((df['PTS'] + df['SAS']) > 0.0, (df['PTS'] + df['SAS']) / 2, 0.0).round(2)
 
-    # PERUBAHAN RUMUS: TP*1, LM*2, PSA*1
-    nr_components = df[['Avg_TP', 'Avg_LM', 'Avg_PSA']].copy()
-    nr_components['Avg_TP_weighted'] = nr_components['Avg_TP'].fillna(0.0) * 1
-    nr_components['Avg_LM_weighted'] = nr_components['Avg_LM'].fillna(0.0) * 2
-    nr_components['Avg_PSA_weighted'] = nr_components['Avg_PSA'].fillna(0.0) * 1
-    
-    sum_components = nr_components['Avg_TP_weighted'] + nr_components['Avg_LM_weighted'] + nr_components['Avg_PSA_weighted']
-    
-    # Hitung pembagi (Total Bobot) secara dinamis
-    count_components = nr_components.apply(lambda row: sum([
-        1 if pd.notna(row['Avg_TP']) and row['Avg_TP'] > 0.0 else 0,
-        2 if pd.notna(row['Avg_LM']) and row['Avg_LM'] > 0.0 else 0,
-        1 if pd.notna(row['Avg_PSA']) and row['Avg_PSA'] > 0.0 else 0
-    ]), axis=1)
+    # RUMUS BARU: PTS (Kolom N)*1, Avg_LM (Kolom Q)*2, SAS (Kolom O)*1
+    pts_val = df['PTS'].fillna(0.0)
+    lm_val = df['Avg_LM'].fillna(0.0)
+    sas_val = df['SAS'].fillna(0.0)
+
+    sum_components = (pts_val * 1) + (lm_val * 2) + (sas_val * 1)
+    count_components = (
+        (pts_val > 0.0).astype(int) * 1 +
+        (lm_val > 0.0).astype(int) * 2 +
+        (sas_val > 0.0).astype(int) * 1
+    )
 
     df['NR_FLOAT'] = np.where(count_components > 0, sum_components / count_components, 0.0)
     df['NR'] = df['NR_FLOAT'].round(0).astype(int)
@@ -210,12 +207,13 @@ def write_form_nilai_sheet(df, mapel, semester, kelas, tp, guru, nip, writer, sh
 
         worksheet.write_formula(row, idx_avg_psa, f'=IF(({col_idx_to_excel(13)}{excel_row}+{col_idx_to_excel(14)}{excel_row})>0,({col_idx_to_excel(13)}{excel_row}+{col_idx_to_excel(14)}{excel_row})/2,0)', fmt_protected)
 
-        # PERUBAHAN RUMUS EXCEL NR (TP*1, LM*2, PSA*1)
-        c_atp, c_alm, c_apsa = col_idx_to_excel(idx_avg_tp), col_idx_to_excel(idx_avg_lm), col_idx_to_excel(idx_avg_psa)
-        # Denominator: TP*1 + LM*2 + PSA*1
-        denom = f'(({c_atp}{excel_row}>0)*1+({c_alm}{excel_row}>0)*2+({c_apsa}{excel_row}>0)*1)'
-        # Formula: (ATP*1 + ALM*2 + APSA*1) / Denominator
-        formula_nr = f'=IF({denom}>0,ROUND(({c_atp}{excel_row}+2*{c_alm}{excel_row}+{c_apsa}{excel_row})/{denom},0),0)'
+        # RUMUS EXCEL NR BARU: N*1 + Q*2 + O*1
+        c_n = col_idx_to_excel(13)  # Kolom N (PTS)
+        c_q = col_idx_to_excel(16)  # Kolom Q (Avg_LM)
+        c_o = col_idx_to_excel(14)  # Kolom O (SAS)
+
+        denom = f'(({c_n}{excel_row}>0)*1+({c_q}{excel_row}>0)*2+({c_o}{excel_row}>0)*1)'
+        formula_nr = f'=IF({denom}>0,ROUND(({c_n}{excel_row}+2*{c_q}{excel_row}+{c_o}{excel_row})/{denom},0),0)'
         worksheet.write_formula(row, idx_nr, formula_nr, fmt_int)
 
         # Logika Status TP
@@ -291,4 +289,3 @@ if kelas_terpilih:
         )
 else:
     st.info("Silakan pilih kelas terlebih dahulu.")
-
